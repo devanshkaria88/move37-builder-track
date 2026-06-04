@@ -1,0 +1,13 @@
+{
+  "sessions": {
+    "fb038954-87ab-4d04-93bc-4d373c151ff1": {
+      "user_message_count": 8,
+      "agent_message_count": 210,
+      "start_timestamp": "2026-06-04T17:43:31.138Z",
+      "end_timestamp": "2026-06-04T18:01:41.133Z",
+      "markdown_size_bytes": 465793,
+      "provider": "claude-code",
+      "last_updated": "2026-06-04T18:01:41Z"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+    "workbench.colorCustomizations": {
+        "activityBar.activeBackground": "#f4c9c1",
+        "activityBar.background": "#f4c9c1",
+        "activityBar.foreground": "#15202b",
+        "activityBar.inactiveForeground": "#15202b99",
+        "activityBarBadge.background": "#1da232",
+        "activityBarBadge.foreground": "#e7e7e7",
+        "commandCenter.border": "#15202b99",
+        "sash.hoverBorder": "#f4c9c1",
+        "statusBar.background": "#eca396",
+        "statusBar.foreground": "#15202b",
+        "statusBarItem.hoverBackground": "#e47d6b",
+        "statusBarItem.remoteBackground": "#eca396",
+        "statusBarItem.remoteForeground": "#15202b",
+        "titleBar.activeBackground": "#eca396",
+        "titleBar.activeForeground": "#15202b",
+        "titleBar.inactiveBackground": "#eca39699",
+        "titleBar.inactiveForeground": "#15202b99"
+    },
+    "peacock.color": "#eca396"
+}
