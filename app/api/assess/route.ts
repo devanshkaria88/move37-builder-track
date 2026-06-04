@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { persona } from "@/lib/mockStatement";
+import { getPersona } from "@/lib/mockStatement";
 import {
   assessmentSystemPrompt,
   assessmentUserPrompt,
@@ -7,19 +7,25 @@ import {
   type Assessment,
 } from "@/lib/prompts";
 import { callJson } from "@/lib/claude";
-import { cachedAssessment } from "@/lib/cachedAssessment";
+import { validateAssessment } from "@/lib/validate";
+import { cachedById } from "@/lib/cachedAssessment";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 120;
 
-// POST: raw foreign transactions -> UK-terms Assessment (JSON).
+// POST: { personaId } -> UK-terms Assessment (JSON) from that persona's raw transactions.
 // Falls back to the cached real response on any error or when the demo forces cache.
 export async function POST(req: Request) {
-  const body = await req.json().catch(() => ({}) as { useCache?: boolean });
+  const body = (await req.json().catch(() => ({}))) as {
+    personaId?: string;
+    useCache?: boolean;
+  };
+  const persona = getPersona(body?.personaId);
+  const cached = (cachedById[persona.id] ?? cachedById.aarav).assessment;
   const forceCache = body?.useCache === true || process.env.DEMO_FORCE_CACHE === "1";
 
   if (forceCache) {
-    return NextResponse.json({ assessment: cachedAssessment, source: "cache" });
+    return NextResponse.json({ assessment: cached, source: "cache" });
   }
 
   try {
@@ -27,10 +33,11 @@ export async function POST(req: Request) {
       system: assessmentSystemPrompt(persona),
       user: assessmentUserPrompt(persona),
       maxTokens: MAX_TOKENS_ASSESS,
+      validate: validateAssessment,
     });
     return NextResponse.json({ assessment, source: "live" });
   } catch (err) {
     console.error("[/api/assess] live call failed, serving cache:", err);
-    return NextResponse.json({ assessment: cachedAssessment, source: "cache" });
+    return NextResponse.json({ assessment: cached, source: "cache" });
   }
 }

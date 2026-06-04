@@ -1,14 +1,13 @@
 // Small display helpers shared by the panels.
 
-const GBP_PER_INR = 1 / 105; // rough anchor: ₹105 ≈ £1
-
-export function inr(amount: number): string {
-  return "₹" + Math.round(amount).toLocaleString("en-IN");
+// Indian rupees group in lakh/crore (en-IN); other currencies use plain thousands.
+function groupLocale(currency: string): string {
+  return currency === "INR" ? "en-IN" : "en-US";
 }
 
-export function gbpApprox(inrAmount: number): string {
-  const v = Math.round(inrAmount * GBP_PER_INR);
-  return "£" + v.toLocaleString("en-GB");
+/** Format an amount with the persona's currency symbol and correct digit grouping. */
+export function money(symbol: string, amount: number, currency = "INR"): string {
+  return symbol + Math.round(amount).toLocaleString(groupLocale(currency));
 }
 
 export function shortDate(iso: string): string {
@@ -27,23 +26,23 @@ export type Weight = "strong" | "moderate" | "supporting";
 export function weightStyle(weight: Weight): { dot: string; chip: string; label: string } {
   switch (weight) {
     case "strong":
-      return { dot: "bg-emerald-400", chip: "bg-emerald-400/10 text-emerald-300 ring-emerald-400/30", label: "Strong" };
+      return { dot: "bg-emerald-500", chip: "bg-emerald-50 text-emerald-700 ring-emerald-600/20", label: "Strong" };
     case "moderate":
-      return { dot: "bg-sky-400", chip: "bg-sky-400/10 text-sky-300 ring-sky-400/30", label: "Moderate" };
+      return { dot: "bg-sky-500", chip: "bg-sky-50 text-sky-700 ring-sky-600/20", label: "Moderate" };
     default:
-      return { dot: "bg-slate-400", chip: "bg-slate-400/10 text-slate-300 ring-slate-400/30", label: "Supporting" };
+      return { dot: "bg-slate-400", chip: "bg-slate-100 text-slate-600 ring-slate-500/20", label: "Supporting" };
   }
 }
 
-// Colour for the score band label / accents.
+// Colour for the score band label / accents — tuned for a light background.
 export function bandColor(band: string): string {
   const b = band.toLowerCase();
-  if (b.includes("excellent")) return "#34d399"; // emerald-400
-  if (b.includes("good")) return "#4ade80"; // green-400
-  if (b.includes("fair")) return "#fbbf24"; // amber-400
-  if (b.includes("poor") && !b.includes("very")) return "#fb923c"; // orange-400
-  if (b.includes("very poor")) return "#f87171"; // red-400
-  return "#4ade80";
+  if (b.includes("excellent")) return "#059669"; // emerald-600
+  if (b.includes("good")) return "#16a34a"; // green-600
+  if (b.includes("fair")) return "#d97706"; // amber-600
+  if (b.includes("poor") && !b.includes("very")) return "#ea580c"; // orange-600
+  if (b.includes("very poor")) return "#dc2626"; // red-600
+  return "#16a34a";
 }
 
 export const categoryLabel: Record<string, string> = {
@@ -61,4 +60,6 @@ export const categoryLabel: Record<string, string> = {
   health: "Health",
   insurance: "Insurance",
   travel: "Travel",
+  family: "Family",
+  fees: "Fees",
 };

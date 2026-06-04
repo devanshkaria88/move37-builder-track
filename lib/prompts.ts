@@ -4,21 +4,24 @@
 // Call 1 (/api/assess):   raw foreign transactions -> UK-terms Assessment (JSON)
 // Call 2 (/api/evidence): Assessment + persona      -> one-page EvidencePack (JSON)
 //
-// Both calls demand ONLY valid JSON. We additionally prefill the assistant turn
-// with "{" (see ASSISTANT_JSON_PREFILL) so the model cannot wander into prose or
-// markdown fences — this is what makes parsing reliable in front of judges.
+// Both calls demand ONLY valid JSON via a strict system instruction ("begin with
+// {, no prose, no fences"). The route then runs stripToJson() + a runtime validator,
+// so anything that drifts off-schema falls back to the cache instead of the screen.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { Persona, Txn } from "./mockStatement";
+import { money } from "./format";
 
-/** A current Claude model. */
-export const MODEL = "claude-opus-4-8";
+/**
+ * Sonnet 4.6: current, excellent at structured JSON extraction, and fast enough
+ * (~5-12s) that the live "Assess" call is viable on stage. Opus 4.8 produced the
+ * same quality here but ran 20-35s — too slow for a live demo, and the cache covers
+ * the safety case anyway.
+ */
+export const MODEL = "claude-sonnet-4-6";
 
-export const MAX_TOKENS_ASSESS = 2000;
+export const MAX_TOKENS_ASSESS = 3200;
 export const MAX_TOKENS_EVIDENCE = 2600;
-
-/** Force the model to open with JSON. We re-prepend this before parsing. */
-export const ASSISTANT_JSON_PREFILL = "{";
 
 // ── output contracts ─────────────────────────────────────────────────────────
 
@@ -50,11 +53,11 @@ export type EvidencePack = {
 // ── serialisation ─────────────────────────────────────────────────────────────
 
 /** Compact, unambiguous rendering of the statement for the model. */
-function serializeTransactions(txns: Txn[], symbol: string): string {
+function serializeTransactions(txns: Txn[], symbol: string, currency: string): string {
   return txns
     .map((t) => {
       const sign = t.type === "credit" ? "+" : "-";
-      return `${t.date} | ${sign}${symbol}${t.amount.toLocaleString("en-IN")} | ${t.description}`;
+      return `${t.date} | ${sign}${money(symbol, t.amount, currency)} | ${t.description}`;
     })
     .join("\n");
 }
@@ -87,7 +90,7 @@ Score the applicant on an Experian-style UK scale of 0–999, using these offici
 - Fair: 721–880
 - Good: 881–960
 - Excellent: 961–999
-Frame this clearly as a UK-EQUIVALENT estimate derived from behaviour, not a real bureau score (none exists for this applicant). Pick a score that honestly reflects the evidence; do not inflate it.
+Frame this clearly as a UK-EQUIVALENT estimate derived from behaviour, not a real bureau score (none exists for this applicant). Pick a score that honestly reflects the evidence; do not inflate it. CONSISTENCY RULE: derive "band" and the parenthetical range in "score_band" FROM your chosen numeric "score" using the table above — the number, the band name and the range must agree exactly. Do not upgrade the band for emphasis.
 
 Output format — CRITICAL: respond with ONLY a single valid JSON object and nothing else. No prose, no explanation, no markdown, no code fences. Begin your response with { and end with }.
 
@@ -98,21 +101,21 @@ The JSON object must match exactly this shape:
   "band": string,         // one of: "Very Poor" | "Poor" | "Fair" | "Good" | "Excellent"
   "score_band": string,   // full human phrase, e.g. "Good (881–960) on an Experian-style UK 0–999 scale — a behavioural equivalent, not a bureau score"
   "headline": string,     // one-line plain-English verdict a loan officer could read aloud
-  "key_factors": [        // 4 to 6 items, ordered strongest first
+  "key_factors": [        // EXACTLY 4 or 5 items, ordered strongest first; "weight" must be exactly one of the three literals below; "evidence" is one or two concise sentences citing the data
     { "factor": string, "evidence": string, "weight": "strong" | "moderate" | "supporting" }
   ],
-  "risk_notes": string[], // 3 to 5 honest caveats a real underwriter would flag
+  "risk_notes": string[], // 3 to 5 honest, concise caveats a real underwriter would flag
   "data_basis": string    // one paragraph: which specific raw behaviours drove this, and an explicit statement that NO credit bureau (home or UK) was used
 }`;
 }
 
 export function assessmentUserPrompt(persona: Persona): string {
-  const txns = serializeTransactions(persona.transactions, persona.currencySymbol);
+  const txns = serializeTransactions(persona.transactions, persona.currencySymbol, persona.currency);
   return `Applicant: ${persona.name}
 Home country: ${persona.homeCountry} | Account currency: ${persona.currency} (${persona.currencySymbol})
 Context: ${persona.context}
 Statement period: ${persona.transactions[0]?.date} to ${persona.transactions[persona.transactions.length - 1]?.date} (${persona.transactions.length} transactions)
-Approx. opening balance: ${persona.currencySymbol}${persona.openingBalance.toLocaleString("en-IN")}
+Approx. opening balance: ${money(persona.currencySymbol, persona.openingBalance, persona.currency)}
 
 RAW BANK TRANSACTIONS (date | signed amount | description):
 ${txns}

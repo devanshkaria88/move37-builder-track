@@ -15,6 +15,14 @@ export function useCountUp(target: number, active: boolean, durationMs = 1900): 
       setValue(0);
       return;
     }
+    // respect reduced-motion: snap to the final number instead of animating
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      setValue(target);
+      return;
+    }
     let startTs: number | null = null;
     const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 

@@ -5,3 +5,9 @@ build/
 .env.local
 .DS_Store
 *.log
+
+# Next.js build artifacts
+/.next/
+/out/
+*.tsbuildinfo
+.vercel
