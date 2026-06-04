@@ -40,7 +40,36 @@ UPDATE_EOF
 
 cd "$PROJECT_DIR"
 if git rev-parse --git-dir >/dev/null 2>&1; then
-  git add -A >/dev/null 2>&1 || true
+  # Stage changes, but NEVER blanket-add build output, caches, or env files.
+  # .gitignore should already cover these; this is belt-and-suspenders so a
+  # gitignore gap can't sweep secrets into a commit again (cf. the .next/
+  # Turbopack-cache leak that exposed a Google API key).
+  git add -A -- . \
+    ':(exclude).next/' ':(exclude)**/.next/**' \
+    ':(exclude)node_modules/' \
+    ':(exclude)dist/' ':(exclude)build/' ':(exclude)out/' \
+    ':(exclude).turbo/' ':(exclude).cache/' \
+    ':(exclude)**/*.sst' ':(exclude)**/*.pack' \
+    ':(exclude).env' ':(exclude).env.*' ':(exclude)**/.env' ':(exclude)**/.env.*' \
+    >/dev/null 2>&1 || true
+
+  # Drop any oversized blob that slipped through — build caches are huge, source isn't.
+  while IFS= read -r f; do
+    [[ -n "$f" ]] || continue
+    sz=$(git cat-file -s ":$f" 2>/dev/null || echo 0)
+    if [[ "$sz" -gt 1048576 ]]; then
+      git reset -q HEAD -- "$f" >/dev/null 2>&1 || true
+    fi
+  done < <(git diff --cached --name-only 2>/dev/null)
+
+  # Refuse to auto-commit if anything staged looks like a live secret.
+  if git diff --cached -U0 2>/dev/null \
+       | grep -Eq "AIza[0-9A-Za-z_-]{35}|sk-ant-[A-Za-z0-9_-]{20}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----"; then
+    git reset -q >/dev/null 2>&1 || true
+    echo "capture-turn: auto-commit aborted — possible secret detected in staged changes" >&2
+    exit 0
+  fi
+
   if ! git diff --cached --quiet 2>/dev/null; then
     git commit -m "claude: turn @ $TIMESTAMP" >/dev/null 2>&1 || true
   fi

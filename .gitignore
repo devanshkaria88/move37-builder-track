@@ -11,3 +11,13 @@ build/
 /out/
 *.tsbuildinfo
 .vercel
+
+# Build caches (never commit — can embed compiled secrets, cf. the .next leak)
+.turbo/
+.cache/
+*.sst
+*.pack
+
+# Env files (defensive — only .env.local.example should ever be tracked)
+.env.*
+!.env.local.example
